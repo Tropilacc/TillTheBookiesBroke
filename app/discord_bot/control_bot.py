@@ -1,16 +1,21 @@
 import asyncio
 import os
+import sys
 from pathlib import Path
 
 import discord
 from discord import app_commands
 from dotenv import dotenv_values
 
-from controller_lock import controller_lock
-from dashboard_settings import DashboardSettings
-from dashboard_view import DashboardView
-
 PROJECT = Path(__file__).resolve().parents[2]
+# Support the existing Windows launcher and direct script invocation.
+sys.path.insert(0, str(PROJECT))
+
+from app.discord_bot.controller_lock import controller_lock
+from app.discord_bot.dashboard_settings import DashboardSettings
+from app.discord_bot.dashboard_view import DashboardView
+from app.racing.sample_session import SampleSession
+
 private_settings = dotenv_values(PROJECT / ".env")
 
 GUILD = discord.Object(id=int(private_settings["DISCORD_GUILD_ID"]))
@@ -31,11 +36,13 @@ class ControlBot(discord.Client):
         super().__init__(intents=discord.Intents.default())
         self.tree = app_commands.CommandTree(self)
         self.settings = DashboardSettings.load()
+        self.sample_session = SampleSession()
 
     async def setup_hook(self):
         self.panel_lock = asyncio.Lock()
         self.dashboard = DashboardView(
-            self.settings, GUILD.id, CHANNEL_ID, OWNER_ID
+            self.settings, GUILD.id, CHANNEL_ID, OWNER_ID,
+            self.sample_session, self.refresh_sample_dashboard
         )
         if self.settings.message_id is not None:
             self.add_view(
@@ -43,6 +50,10 @@ class ControlBot(discord.Client):
             )
         await self.tree.sync(guild=GUILD)
         self.stop_task = asyncio.create_task(self.watch_for_stop())
+
+    async def refresh_sample_dashboard(self):
+        if not getattr(self, "shutdown_started", False):
+            await self.update_dashboard(create=False)
 
     async def watch_for_stop(self):
         """A launcher-owned stop file requests a graceful shutdown."""
@@ -59,6 +70,10 @@ class ControlBot(discord.Client):
         if not getattr(self, "shutdown_started", False):
             self.shutdown_started = True
             try:
+                if hasattr(self, "dashboard"):
+                    self.dashboard.online = False
+                # A finite sample finishes its transaction before shutdown.
+                await self.sample_session.wait()
                 if self.is_ready() and self.settings.message_id is not None:
                     await asyncio.wait_for(
                         self.update_dashboard(create=False, online=False),
@@ -69,15 +84,21 @@ class ControlBot(discord.Client):
         await super().close()
 
     async def on_ready(self):
+        if getattr(self, "shutdown_started", False):
+            return
         print(f"Discord connected: {self.user}")
         if self.settings.message_id is not None:
             try:
                 await self.update_dashboard(create=False)
             except (discord.HTTPException, RuntimeError, OSError) as error:
-                print(f"Dashboard refresh failed: {error}")
+                print(f"Dashboard refresh failed: {type(error).__name__}")
 
     async def update_dashboard(self, create, online=True):
         async with self.panel_lock:
+            if getattr(self, "shutdown_started", False):
+                if create:
+                    raise RuntimeError("Controller is shutting down")
+                online = False
             channel = await self.fetch_channel(CHANNEL_ID)
             if not isinstance(channel, discord.TextChannel):
                 raise RuntimeError("Control channel must be a text channel")
@@ -95,7 +116,8 @@ class ControlBot(discord.Client):
                     if message.author.id != self.user.id:
                         raise RuntimeError("Dashboard is not owned by this bot")
                     await message.edit(
-                        embed=self.dashboard.make_embed(online=online), view=self.dashboard
+                        embed=self.dashboard.make_embed(online=online), view=self.dashboard,
+                        allowed_mentions=discord.AllowedMentions.none(),
                     )
                     return message
 
@@ -104,7 +126,7 @@ class ControlBot(discord.Client):
                 return None
 
             message = await channel.send(
-                embed=self.dashboard.make_embed(),
+                embed=self.dashboard.make_embed(online=online),
                 view=self.dashboard,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
@@ -123,7 +145,8 @@ async def status(interaction: discord.Interaction):
         await interaction.response.send_message("Access denied.", ephemeral=True)
         return
     await interaction.response.send_message(
-        "Discord: Online\nTracker: Not yet implemented\nMode: Setup",
+        f"Discord: Online\nSample session: {bot.sample_session.status}\n"
+        f"Draft mode: {bot.settings.mode}\nLive alerts: Disabled",
         ephemeral=True,
     )
 

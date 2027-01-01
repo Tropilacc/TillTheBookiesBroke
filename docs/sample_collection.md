@@ -30,5 +30,7 @@ Expected output: 9 race observations, 12 runner observations, 15 market
 snapshots, 48 price observations and 6 result snapshots. Production isolation
 must report OK.
 
-No database migration is required beyond version 5. Dashboard integration is a
-separate step after the Windows smoke test passes. No live collection is enabled.
+No database migration is required beyond version 5. The private Discord dashboard can also run the same finite test with TEST, SAMPLE
+and a bookmaker selected. Start locks selections until completion and then shows
+the verified run, counts and audit sync. Stop/Restart remain disabled until the
+continuous worker is implemented. No live collection is enabled.
