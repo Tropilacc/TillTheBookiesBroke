@@ -98,8 +98,39 @@ substituting `002_racing_history.sql` for the migration 001 filename. The
 optional `tests/database_racing_history.sql` integration test rolls back
 its sample data.
 
+## Migration 003
+
+- `market_types`: extensible normalized market registry, including WIN,
+  PLACE, EXACTA, QUINELLA, TRIFECTA, FIRST_FOUR and OTHER.
+- `source_markets`, `source_selections`, `selection_members`: original
+  provider market and selection identities, optional verified runner
+  combinations, ordered or unordered according to market type. An unknown
+  combination is retained without inventing members. Once a selection is
+  priced, membership cannot change; version its source selection key instead.
+- `market_snapshots`: one row at each verified observation, even if prices
+  are unchanged or the market is suspended. Record collection time, provider
+  update time, coverage and status. Write a snapshot and its prices in one
+  transaction, with a stable capture UUID for replay. Lock selection IDs in
+  consistent order when inserting across multiple selections.
+- `price_observations`: immutable, exact numeric decimal odds and separate
+  tote dividend amount, currency and unit stake, including the provider's
+  original quote and quote timestamp when available. Missing or invalid
+  numeric quotes are not invented. Quote variants preserve standard and
+  other published types separately.
+- `production_price_history`: source, market, selection, snapshot and price
+  data excluding both test scopes.
+
+A FULL snapshot describes reported feed coverage, not a proven complete
+and actionable exotic market. Do not evaluate any alert before verifying
+all combinations, live race status, valid fixed prices, and provider terms.
+Never treat a tote dividend as fixed odds. The schema does not place bets.
+No provider access or data-redistribution rights are implied by this schema.
+
+Apply migration `003_market_prices.sql` using the same administrator
+command. The optional `tests/database_market_prices.sql` test demonstrates
+5 → 6 → 4 → 4 history and rolls back the sample data.
+
 ## Next migrations
 
-Markets and selections; append-only price observations; results and raw-source provenance;
-alert/audit events and durable recovery queues. Keep legacy history
+Results and raw-source provenance; alert/audit events and durable recovery queues. Keep legacy history
 separate from these tables. The project does not yet collect racing data.
