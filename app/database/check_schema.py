@@ -14,8 +14,15 @@ def main() -> int:
                     "FROM tracker.schema_migrations ORDER BY version"
                 )
                 migrations = cursor.fetchall()
-                if not {1, 2, 3, 4, 5}.issubset({version for version, _ in migrations}):
-                    print("Database migrations 001 through 005 are required.")
+                if not {1, 2, 3, 4, 5, 6}.issubset({version for version, _ in migrations}):
+                    print("Database migrations 001 through 006 are required.")
+                    return 1
+                cursor.execute(
+                    "SELECT source_code, source_name FROM tracker.sources "
+                    "WHERE source_code IN ('SPORTSBET', 'SPORTSBET_TEMP')"
+                )
+                if dict(cursor.fetchall()) != {"SPORTSBET": "Sportsbet", "SPORTSBET_TEMP": "Sportsbet_TEMP"}:
+                    print("Sportsbet source registrations are missing or incorrect.")
                     return 1
                 cursor.execute("SELECT COUNT(*) FROM tracker.sources")
                 sources = cursor.fetchone()[0]
@@ -45,6 +52,7 @@ def main() -> int:
         print("Database foundation: OK")
         print(f"Schema version: {migrations[-1][0]}")
         print(f"Registered sources: {sources} (not necessarily connected)")
+        print("Independent bookmaker sources: Sportsbet, Sportsbet_TEMP")
         print(f"Tracker sessions: {runs}")
         print(f"Unmapped venues: {unmapped}")
         print(f"Source races: {races}")
@@ -60,7 +68,7 @@ def main() -> int:
         print(f"Database settings error: {error}")
     except psycopg.Error as error:
         print(f"Schema check failed ({type(error).__name__}).")
-        print("Check the connection and whether migrations 001 and 002 were applied.")
+        print("Check the connection and whether migrations 001 through 006 were applied.")
     except OSError:
         print("Schema check failed: could not read the settings.")
     return 1
@@ -68,3 +76,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
