@@ -26,6 +26,10 @@ Install PostgreSQL locally and create a dedicated, non-superuser application acc
 
 From the project directory, with the virtual environment active, run `python -m app.database.check`. It verifies the account, database and a read-only query; it does not create tables or change data. No password is printed.
 
+## Database foundation
+
+See [database design and migration instructions](docs/database.md). The schema uses separate production, real-data test and sample-data test scopes in one database. Apply numbered migrations as the PostgreSQL administrator, not the tracker account.
+
 ## Development and logging
 
 Use the `development` branch for changes. Keep `main` for tested releases.
