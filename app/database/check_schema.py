@@ -14,8 +14,8 @@ def main() -> int:
                     "FROM tracker.schema_migrations ORDER BY version"
                 )
                 migrations = cursor.fetchall()
-                if not {1, 2, 3, 4, 5, 6, 7}.issubset({version for version, _ in migrations}):
-                    print("Database migrations 001 through 007 are required.")
+                if not {1, 2, 3, 4, 5, 6, 7, 8}.issubset({version for version, _ in migrations}):
+                    print("Database migrations 001 through 008 are required.")
                     return 1
                 cursor.execute(
                     "SELECT source_code, source_name FROM tracker.sources "
@@ -52,6 +52,10 @@ def main() -> int:
                 imports = cursor.fetchone()[0]
                 cursor.execute("SELECT COUNT(*) FROM tracker.rendered_racecard_entries")
                 imported_entries = cursor.fetchone()[0]
+                cursor.execute("SELECT COUNT(*) FROM tracker.rendered_schedule_imports")
+                schedules = cursor.fetchone()[0]
+                cursor.execute("SELECT COUNT(*) FROM tracker.rendered_schedule_entries")
+                schedule_entries = cursor.fetchone()[0]
 
         print("Database foundation: OK")
         print(f"Schema version: {migrations[-1][0]}")
@@ -69,12 +73,14 @@ def main() -> int:
         print(f"Source fetches: {fetches}")
         print(f"Rendered TEST_REAL imports: {imports}")
         print(f"Rendered imported entries: {imported_entries}")
+        print(f"Rendered TEST_REAL schedules: {schedules}")
+        print(f"Rendered schedule entries: {schedule_entries}")
         return 0
     except DatabaseSettingsError as error:
         print(f"Database settings error: {error}")
     except psycopg.Error as error:
         print(f"Schema check failed ({type(error).__name__}).")
-        print("Check the connection and whether migrations 001 through 007 were applied.")
+        print("Check the connection and whether migrations 001 through 008 were applied.")
     except OSError:
         print("Schema check failed: could not read the settings.")
     return 1

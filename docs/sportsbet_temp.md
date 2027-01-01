@@ -122,3 +122,23 @@ mapping; a row ID is not a lasting provider meeting ID. Identity conflicts
 within a row or across identical source race IDs are rejected.
 This module makes no network requests and writes no live data or alerts.
 Fixtures in the tests use fictional race data.
+
+## Private schedule import (migration 008)
+
+```powershell
+python -m app.bookmakers.sportsbet_temp_schedule_import --html data/sportsbet_schedule.html
+```
+
+After applying migration 008, this imports the same locally saved file
+into `tracker.rendered_schedule_imports` and
+`tracker.rendered_schedule_entries`. All three racing codes are supported.
+Each capture retains its own row grouping, status text, icon indicator and
+source race keys. Identical file bytes reuse the original import; changed
+captures are separate historical observations. The import is atomic:
+a failed validation rolls back the entire new test run and its entries.
+The capture timestamp remains NULL; only the database import time is known.
+These are TEST_REAL observations, not canonical meetings, official results,
+verified schedules or live prices. Production views are untouched. No
+HTTP fetch, live data requests or notifications are performed. Raw HTML
+is not stored or committed. Refer to the matching source race key when
+reviewing independently captured racecards, not the capture-local row ID.
