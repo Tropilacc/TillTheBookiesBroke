@@ -14,8 +14,8 @@ def main() -> int:
                     "FROM tracker.schema_migrations ORDER BY version"
                 )
                 migrations = cursor.fetchall()
-                if not {1, 2, 3, 4}.issubset({version for version, _ in migrations}):
-                    print("Database migrations 001 through 004 are required.")
+                if not {1, 2, 3, 4, 5}.issubset({version for version, _ in migrations}):
+                    print("Database migrations 001 through 005 are required.")
                     return 1
                 cursor.execute("SELECT COUNT(*) FROM tracker.sources")
                 sources = cursor.fetchone()[0]
@@ -37,6 +37,10 @@ def main() -> int:
                 results = cursor.fetchone()[0]
                 cursor.execute("SELECT COUNT(*) FROM tracker.current_verified_results")
                 verified = cursor.fetchone()[0]
+                cursor.execute("SELECT COUNT(*) FROM tracker.audit_events")
+                audit = cursor.fetchone()[0]
+                cursor.execute("SELECT COUNT(*) FROM tracker.source_fetches")
+                fetches = cursor.fetchone()[0]
 
         print("Database foundation: OK")
         print(f"Schema version: {migrations[-1][0]}")
@@ -49,6 +53,8 @@ def main() -> int:
         print(f"Price observations: {prices}")
         print(f"Result snapshots: {results}")
         print(f"Currently verified results: {verified}")
+        print(f"Audit events: {audit}")
+        print(f"Source fetches: {fetches}")
         return 0
     except DatabaseSettingsError as error:
         print(f"Database settings error: {error}")

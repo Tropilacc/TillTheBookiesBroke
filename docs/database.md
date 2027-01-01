@@ -157,7 +157,30 @@ Apply `004_race_results.sql` using the same administrator command. The
 optional `tests/database_race_results.sql` checks result corrections, ties,
 verification revocation and permissions, then rolls back all samples.
 
+## Migration 005
+
+- `audit_events`: append-only structured DEBUG, INFO, WARNING, ERROR and
+  CRITICAL events. System events may happen before a worker session starts.
+- `source_fetches`: append-only request attempt times/status, source,
+  safe endpoint label, response size and permitted provenance metadata.
+  Observations and snapshots may point to a fetch from the same run/scope.
+- `app/telemetry/event_log.py`: durable local daily UTC JSONL files in
+  `logs/audit/`, with one file per writing instance. Only approved,
+  typed metadata may be logged. Never pass raw responses, exception text,
+  private URLs, credentials or account information.
+- `app/telemetry/database_sink.py`: idempotent replay from local logs.
+  A file offset is advanced only after database commit. If disconnected,
+  the caller retries later. Lost offsets can be replayed without duplicate
+  event IDs. One designated worker should sync files periodically. Local
+  files are retained; archive/back-up policy is a separate future step.
+
+Apply `005_audit_provenance.sql`, then run `python -m app.telemetry.check`.
+The check creates one explicitly marked TEST_SAMPLE audit event and
+verifies it in PostgreSQL. The general runtime and source adapters have
+not yet been wired into these utilities. Existing controller output logs
+remain in `logs/` separately.
+
 ## Next migrations
 
-Source-fetch provenance, alert/audit events and durable recovery queues. Keep legacy history
+Alert decisions and delivery events, and durable recovery queues for racing data. Keep legacy history
 separate from these tables. The project does not yet collect racing data.
