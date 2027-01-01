@@ -107,9 +107,11 @@ python -m app.bookmakers.sportsbet_temp_schedule --html data/sportsbet_schedule.
 Add `--list` to print the discovered race links alongside the summary.
 The parser reads the racing schedule tables only, not the Next to Jump
 carousel. It verifies the meeting path, racing code, race number and
-source race key, retaining the meeting name, displayed country/region,
+source race key against the schedule column. Numbered titles must agree;
+overseas clock-prefixed titles are accepted only with a matching column.
+The parser retains the meeting name, displayed country/region,
 race title, status text and fixed odds icon. Closed, abandoned, result,
-clock/countdown and unknown labels are distinguished as observations.
+clock/countdown, overdue negative countdown and unknown labels are distinguished as observations.
 None of these are confirmation of race start, official results, or
 available prices. Clock and countdown text are not converted into UTC
 timestamps, and the date and completeness of a saved capture are not

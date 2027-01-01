@@ -70,6 +70,8 @@ def status_hint(label, displayed_text):
         return "DISPLAYED_ABANDONED"
     if re.fullmatch(r"\d+(?:,\s*\d+)+", label):
         return "DISPLAYED_RESULT"
+    if not label and re.fullmatch(r"-(?:\d+m(?:\s+\d+s)?|\d+s)", displayed_text):
+        return "DISPLAYED_OVERDUE"
     if not label and re.fullmatch(r"(?:\d+h(?:\s+\d+m)?|\d+m(?:\s+\d+s)?|\d+s|\d{1,2}:\d{2})", displayed_text):
         return "DISPLAYED_TIME"
     return "UNKNOWN"
@@ -105,8 +107,15 @@ def read_meeting_row(row, prefix, racing_code):
             raise ValueError("Unverified race link")
         race_number = int(match.group(1))
         title = link.attrs.get("title", "").strip()
-        if not re.match(rf"R{race_number}\b", title, re.I):
-            raise ValueError("Race title and URL disagree")
+        column = re.fullmatch(row_id + r"-col-(\d+)-event-cell", cell.automation_id)
+        # The first two columns are meeting/track report; column 2 is R1.
+        if int(column.group(1)) != race_number + 1:
+            raise ValueError("Schedule column and race URL disagree")
+        # Overseas race titles sometimes begin with a local clock, not R1.
+        # In that format the verified table column and URL establish the number.
+        if not (re.match(rf"R{race_number}\b", title, re.I)
+                or re.match(r"(?:[01]?\d|2[0-3]):[0-5]\d\b", title)):
+            raise ValueError("Race title and URL disagree or title format is unknown")
         cell_id = cell.automation_id.removesuffix("-event-cell")
         label_node = single_element(cell, cell_id + "-event-label")
         if label_node is None:

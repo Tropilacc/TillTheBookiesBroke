@@ -41,6 +41,11 @@ class SportsbetTempScheduleTests(unittest.TestCase):
         self.assertEqual(discover_races(meeting("horse", "a", 101, timer="2m 11s"))[0].status_hint, "DISPLAYED_TIME")
         self.assertEqual(discover_races(meeting("greyhound", "b", 102, "ABND", ""))[0].status_hint, "DISPLAYED_ABANDONED")
 
+    def test_negative_countdown_is_overdue_not_confirmed_started(self):
+        race = discover_races(meeting("horse", "a", 101, timer="-49s"))[0]
+        self.assertEqual(race.status_hint, "DISPLAYED_OVERDUE")
+        self.assertEqual(race.displayed_text, "-49s")
+
     def test_unknown_does_not_imply_open(self):
         self.assertEqual(discover_races(meeting("horse", "a", 101, "TBC", ""))[0].status_hint, "UNKNOWN")
 
@@ -53,6 +58,19 @@ class SportsbetTempScheduleTests(unittest.TestCase):
         html = meeting("horse", "a", 101).replace("/a/race-1", "/b/race-1")
         with self.assertRaisesRegex(ValueError, "belong"):
             discover_races(html)
+
+    def test_international_clock_title_with_matching_column(self):
+        html = meeting("horse", "fiction-a", 101).replace("R1 Fictional Race", "11:45 Fictional Race")
+        race = discover_races(html)[0]
+        self.assertEqual(race.race_number, 1)
+        self.assertEqual(race.title, "11:45 Fictional Race")
+        html = html.replace("-col-2-", "-col-3-")
+        with self.assertRaisesRegex(ValueError, "column and race URL disagree"):
+            discover_races(html)
+
+    def test_unknown_title_format_fails(self):
+        with self.assertRaisesRegex(ValueError, "title format is unknown"):
+            discover_races(meeting("horse", "fiction-a", 101).replace("R1 Fictional Race", "Fictional Race"))
 
     def test_title_disagrees(self):
         with self.assertRaisesRegex(ValueError, "disagree"):
@@ -77,13 +95,13 @@ class SportsbetTempScheduleTests(unittest.TestCase):
         self.assertNotEqual(races[0].schedule_row, races[1].schedule_row)
         self.assertEqual(races[0].meeting_path, races[1].meeting_path)
 
-    def test_conflicting_number_inside_same_row_is_rejected(self):
+    def test_conflicting_column_inside_same_row_is_rejected(self):
         first = meeting("horse", "fiction-a", 101)
         second = meeting("horse", "fiction-a", 201)
         # Insert a second same-number race cell in the first row.
         extra = second.split('<td data-automation-id="horse-racing-section-row-1-col-2-event-cell">')[1].split('</td>', 1)[0]
         extra = '<td data-automation-id="horse-racing-section-row-1-col-3-event-cell">' + extra.replace("-col-2-", "-col-3-") + '</td>'
-        with self.assertRaisesRegex(ValueError, "inside one schedule row"):
+        with self.assertRaisesRegex(ValueError, "column and race URL disagree"):
             discover_races(first.replace("</tr>", extra + "</tr>"))
 
     def test_empty_page(self):
