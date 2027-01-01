@@ -1,0 +1,23 @@
+﻿# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Private settings and credentials
+.env
+.env.*
+!.env.example
+config.local.*
+
+# Runtime data, logs and backups
+data/
+logs/
+archive/
+backups/
+*.db
+*.sqlite
+*.sqlite3
+
+# Editor settings
+.vscode/
