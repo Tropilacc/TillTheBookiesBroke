@@ -66,9 +66,40 @@ The tracker role has no schema creation, deletion or mapping approval
 permissions. Later migrations will explicitly grant access to their new
 objects.
 
+## Migration 002
+
+- `meetings`, `races`, `runners`: canonical racing identities. A meeting has
+  a local date, IANA timezone and slot to support split meetings. Scheduled
+  start times are facts, not identifiers. Runner numbers are not animal IDs.
+- `source_meetings`, `source_races`, `source_runners`: original identities
+  from each provider, including unmatched records. Stable keys are scoped
+  by their parent source identity; include the date if a provider reuses IDs.
+- `meeting_observations`, `race_observations`, `runner_observations`: full
+  timestamped history of each observed state, including changed start times
+  and scratchings when reported. Additional safe racing attributes can be
+  retained in `details` JSON. Never include credentials or account data.
+- `unmatched_source_*`: review lists; production views exclude test scopes.
+
+The matcher will only link confident matches after validating source venue,
+local date, racing code, meeting slot and race number. Runner matching
+must also verify the identity, not just the saddlecloth/box number. At this
+stage the tracker may collect unmatched source data but cannot approve
+canonical matches. That feature will be implemented separately. The schema
+prevents cross-scope links and mismatches with the mapped venue, racing code,
+meeting or race. It does not
+implement the actual matching algorithm yet.
+
+Each observation gets a UUID on capture, reused during retries. Prices and
+results are separate future tables. The source timestamps never overwrite
+previous observations. `details` may contain only permitted racing fields.
+
+Apply this migration using the same administrator PowerShell command,
+substituting `002_racing_history.sql` for the migration 001 filename. The
+optional `tests/database_racing_history.sql` integration test rolls back
+its sample data.
+
 ## Next migrations
 
-Races and source-specific race/runner identities; markets and selections;
-append-only price observations; results and raw-source provenance;
+Markets and selections; append-only price observations; results and raw-source provenance;
 alert/audit events and durable recovery queues. Keep legacy history
 separate from these tables. The project does not yet collect racing data.
