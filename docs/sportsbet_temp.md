@@ -142,3 +142,21 @@ verified schedules or live prices. Production views are untouched. No
 HTTP fetch, live data requests or notifications are performed. Raw HTML
 is not stored or committed. Refer to the matching source race key when
 reviewing independently captured racecards, not the capture-local row ID.
+
+## Read-only schedule and racecard links (migration 009)
+
+```powershell
+python -m app.bookmakers.sportsbet_temp_coverage
+```
+
+Defaults to the most recently imported schedule. Use `--import-id UUID`
+to choose a particular capture; `--list` includes races without a saved
+racecard. The database exposes `tracker.rendered_schedule_racecard_links`
+(one candidate per pair of captures sharing source and race key) and
+`tracker.rendered_schedule_coverage` (one row per saved schedule entry).
+Only matching code, race number and exact race URL corroborate a source
+ID. Conflicting candidates are flagged, not merged. Any matching capture
+with a reported win or place price counts as having some prices; it does
+not imply all runners, prices or markets were captured. No timestamps
+are inferred, no racecard is substituted for a different race and no
+production data or live alerts are enabled.
