@@ -53,8 +53,19 @@ python -m app.bookmakers.sportsbet_temp_rendered --html data/sportsbet_rendered.
 ```
 
 The result is not a race or a complete field. The observed win/place column
-mapping is limited to this layout. Opening price, historical fluctuations,
-scratchings, race identity, other racing codes and exotic markets are not
-validated by the rendered parser. No live collection, database writes or
+mapping is limited to this layout. A full rendered greyhound racecard also verifies the Win Fixed and Place
+Fixed headers and the displayed Open, Fluc 1 and Fluc 2 labels. The parser
+preserves those three published slots without assuming when the fluctuations
+occurred. It distinguishes explicitly scratched runners and vacant boxes
+and will not report actionable prices for either. Partial snippets can
+diagnose fixed prices but do not establish the opening-price slot.
+Race identity, exact start timestamp, field completeness, other racing
+codes, market status and exotic markets remain unverified. No live collection, database writes or
 alerts are enabled. Test fixture markup is fictional; do not commit actual
 bookmaker HTML or account details.
+
+A locally captured full rendered page can be tested using the same command.
+Copy the rendered page via the browser Elements panel while signed out;
+do not upload full pages to GitHub. No source history is fabricated from
+a single capture. The collector must separately timestamp each actual
+observation, retaining all observed changes.

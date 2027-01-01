@@ -82,6 +82,53 @@ def single_element(parent, automation_id):
     return matches[0] if matches else None
 
 
+def has_class_prefix(node, prefix):
+    return any(part.startswith(prefix) for part in node.attrs.get("class", "").split())
+
+
+def class_elements(parent, prefix):
+    return [node for node in parent.descendants() if has_class_prefix(node, prefix)]
+
+
+def verify_columns(body):
+    """Only accept the observed fixed Win/Place layout and named fluc slots."""
+    for column, label in ((0, "WinFixed"), (1, "PlaceFixed")):
+        header = single_element(body, f"racecard-{column}-L-sorter")
+        if header is None or "".join(header.content().split()) != label:
+            raise ValueError("Fixed win/place column labels not verified")
+    labels = class_elements(body, "priceFlucsLabelsContainer_")
+    if not labels:
+        return False
+    if len(labels) != 1:
+        raise ValueError("Ambiguous fluctuation column labels")
+    names = [
+        node.content().strip() for node in class_elements(
+            labels[0], "priceFlucsLabelTextDesktop_"
+        )
+    ]
+    return names == ["Open", "Fluc 1", "Fluc 2"]
+
+
+def read_fluctuations(row, verified_labels):
+    """Preserve the displayed slot order without inventing timestamps."""
+    if not verified_labels:
+        return None, []
+    containers = class_elements(row, "priceFlucsContainer_")
+    if not containers:
+        return None, []
+    if len(containers) != 1:
+        raise ValueError("Ambiguous runner fluctuation group")
+    cells = class_elements(containers[0], "priceFlucsTextDesktop_")
+    if len(cells) != 3:
+        # Never shift a later price into the opening slot.
+        return None, []
+    values = []
+    for cell in cells:
+        text = cell.content().strip()
+        values.append(decimal_price(text) if DECIMAL_ODDS.fullmatch(text) else None)
+    return values[0], values[1:]
+
+
 def read_price(row, column, outcome_id):
     # Only the observed greyhound fixed win/place racecard layout is supported.
     wrapper = single_element(row, f"racecard-outcome-{column}-L-price")
@@ -110,18 +157,26 @@ def parse_rendered_rows(html):
     document = RenderedHTML()
     document.feed(html)
     document.close()
+    body = single_element(document.root, "racecard-body")
+    verified_labels = verify_columns(body) if body is not None else False
+    scope = body if body is not None else document.root
     rows = []
     outcome_ids = set()
     runner_numbers = set()
 
-    for row in document.root.descendants():
+    for row in scope.descendants():
         match = ROW_ID.fullmatch(row.automation_id)
         if match is None:
             continue
         outcome_id = match.group(1)
         runner_name = single_element(row, "racecard-outcome-name")
-        if runner_name is None:
+        scratched_name = single_element(row, "racecard-outcome-scratched")
+        if runner_name is not None and scratched_name is not None:
+            raise ValueError("Conflicting runner status")
+        if runner_name is None and scratched_name is None:
             raise ValueError("Runner name missing")
+        scratched = scratched_name is not None
+        runner_name = scratched_name if scratched else runner_name
         # The first span contains the number and name; the next is the box.
         spans = [node for node in runner_name.descendants() if node.tag == "span"]
         name_match = RUNNER_NAME.fullmatch(spans[0].content().strip()) if spans else None
@@ -132,12 +187,19 @@ def parse_rendered_rows(html):
             raise ValueError("Duplicate runner identity")
         outcome_ids.add(outcome_id)
         runner_numbers.add(runner_number)
+        name = name_match.group(2).strip()
+        vacant_box = scratched and bool(re.fullmatch(r"Vacant Box\s+\d+", name, re.I))
+        opening, fluctuations = (None, []) if scratched else read_fluctuations(row, verified_labels)
         rows.append({
             "source_runner_key": outcome_id,
             "runner_number": runner_number,
-            "runner_name": name_match.group(2).strip(),
-            "win_price": read_price(row, 0, outcome_id),
-            "place_price": read_price(row, 1, outcome_id),
+            "runner_name": name,
+            "scratched": scratched,
+            "vacant_box": vacant_box,
+            "reported_opening_price": opening,
+            "reported_fluctuations": fluctuations,
+            "win_price": None if scratched else read_price(row, 0, outcome_id),
+            "place_price": None if scratched else read_price(row, 1, outcome_id),
         })
 
     if not rows:
@@ -157,13 +219,19 @@ def main():
         return 1
     print(f"Source: {SOURCE_NAME}")
     print(f"Visible runner cards: {len(rows)} (field completeness unknown)")
+    print(f'Scratched/vacant entries: {sum(row["scratched"] for row in rows)}')
     for row in rows:
-        win = row["win_price"]
-        place = row["place_price"]
-        print(f'{row["runner_number"]}. {row["runner_name"]} '
-              f'[{row["source_runner_key"]}] | '
-              f'Win: {win if win is not None else "Unavailable"} | '
-              f'Place: {place if place is not None else "Unavailable"}')
+        prefix = f'{row["runner_number"]}. {row["runner_name"]} [{row["source_runner_key"]}]'
+        if row["scratched"]:
+            print(prefix + (" | VACANT BOX" if row["vacant_box"] else " | SCRATCHED"))
+            continue
+        def display(price):
+            return str(price) if price is not None else "Unavailable"
+
+        flucs = ", ".join(display(price) for price in row["reported_fluctuations"])
+        print(f'{prefix} | Open: {display(row["reported_opening_price"])} | '
+              f'Flucs: {flucs or "Unavailable"} | '
+              f'Win: {display(row["win_price"])} | Place: {display(row["place_price"])}')
     print("Offline diagnostics only. No database writes or Discord alerts.")
     return 0
 
