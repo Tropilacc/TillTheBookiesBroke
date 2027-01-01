@@ -1,4 +1,4 @@
-﻿import discord
+import discord
 
 from dashboard_settings import BOOKMAKERS, MODES
 
@@ -32,15 +32,20 @@ class DashboardView(discord.ui.View):
         for option in self.mode_select.options:
             option.default = option.value == self.settings.mode
 
-    def make_embed(self):
+    def make_embed(self, online=True):
         self.update_dropdowns()
+        if not online:
+            for item in self.children:
+                item.disabled = True
         embed = discord.Embed(
             title="TILL THE BOOKIES BROKE",
             description="Tracker Control Panel - Setup",
             colour=discord.Colour.red(),
             timestamp=discord.utils.utcnow(),
         )
-        embed.add_field(name="Discord", value="Online")
+        embed.add_field(
+            name="Discord", value="Online at last update" if online else "Offline"
+        )
         embed.add_field(name="Tracker", value="Not implemented")
         embed.add_field(name="Database", value="Not connected")
         embed.add_field(

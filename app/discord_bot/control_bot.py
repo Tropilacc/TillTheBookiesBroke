@@ -1,10 +1,12 @@
-﻿import asyncio
+import asyncio
+import os
 from pathlib import Path
 
 import discord
 from discord import app_commands
 from dotenv import dotenv_values
 
+from controller_lock import controller_lock
 from dashboard_settings import DashboardSettings
 from dashboard_view import DashboardView
 
@@ -40,16 +42,41 @@ class ControlBot(discord.Client):
                 self.dashboard, message_id=self.settings.message_id
             )
         await self.tree.sync(guild=GUILD)
+        self.stop_task = asyncio.create_task(self.watch_for_stop())
+
+    async def watch_for_stop(self):
+        """A launcher-owned stop file requests a graceful shutdown."""
+        stop_file = os.environ.get("TTBB_CONTROLLER_STOP_FILE")
+        if not stop_file:
+            return
+        path = Path(stop_file)
+        while not path.exists():
+            await asyncio.sleep(0.25)
+        print("Launcher requested shutdown.", flush=True)
+        await self.close()
+
+    async def close(self):
+        if not getattr(self, "shutdown_started", False):
+            self.shutdown_started = True
+            try:
+                if self.is_ready() and self.settings.message_id is not None:
+                    await asyncio.wait_for(
+                        self.update_dashboard(create=False, online=False),
+                        timeout=5,
+                    )
+            except Exception as error:
+                print(f"Could not mark dashboard offline: {type(error).__name__}")
+        await super().close()
 
     async def on_ready(self):
         print(f"Discord connected: {self.user}")
         if self.settings.message_id is not None:
             try:
                 await self.update_dashboard(create=False)
-            except discord.HTTPException as error:
+            except (discord.HTTPException, RuntimeError, OSError) as error:
                 print(f"Dashboard refresh failed: {error}")
 
-    async def update_dashboard(self, create):
+    async def update_dashboard(self, create, online=True):
         async with self.panel_lock:
             channel = await self.fetch_channel(CHANNEL_ID)
             if not isinstance(channel, discord.TextChannel):
@@ -68,7 +95,7 @@ class ControlBot(discord.Client):
                     if message.author.id != self.user.id:
                         raise RuntimeError("Dashboard is not owned by this bot")
                     await message.edit(
-                        embed=self.dashboard.make_embed(), view=self.dashboard
+                        embed=self.dashboard.make_embed(online=online), view=self.dashboard
                     )
                     return message
 
@@ -122,4 +149,5 @@ async def panel(interaction: discord.Interaction):
 
 
 if __name__ == "__main__":
-    bot.run(private_settings["DISCORD_BOT_TOKEN"])
+    with controller_lock(PROJECT / "data" / "discord_controller.lock"):
+        bot.run(private_settings["DISCORD_BOT_TOKEN"])
