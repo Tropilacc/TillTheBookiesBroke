@@ -35,3 +35,26 @@ automated requests, collection or Discord alerts.
 Before network collection: verify permitted access, request limits, and
 data retention rights. Do not bypass access controls, use betting account
 credentials or publish bookmaker data without the applicable permission.
+
+## Rendered-page diagnostic
+
+A real saved public greyhound page had empty preloaded event data. A
+user-supplied rendered runner card instead contained a stable outcome ID,
+runner name, and separate fixed win and place price columns.
+
+`sportsbet_temp_rendered.py` reads the rendered greyhound runner cards from
+a locally saved HTML fragment for diagnostic purposes. It never requests
+a page or clicks a betting control. To test, copy the outer HTML of the
+runner card using the browser's Elements panel and save it locally as
+`data/sportsbet_rendered.html` (ignored by Git). Run:
+
+```powershell
+python -m app.bookmakers.sportsbet_temp_rendered --html data/sportsbet_rendered.html
+```
+
+The result is not a race or a complete field. The observed win/place column
+mapping is limited to this layout. Opening price, historical fluctuations,
+scratchings, race identity, other racing codes and exotic markets are not
+validated by the rendered parser. No live collection, database writes or
+alerts are enabled. Test fixture markup is fictional; do not commit actual
+bookmaker HTML or account details.
