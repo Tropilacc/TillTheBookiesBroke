@@ -3,8 +3,8 @@ import unittest
 from app.bookmakers.sportsbet_temp_schedule import discover_races
 
 
-def meeting(code, venue, key, label="", timer="17:00", fixed=False):
-    prefix = f"{code}-racing-section-row-1"
+def meeting(code, venue, key, label="", timer="17:00", fixed=False, row_number=1):
+    prefix = f"{code}-racing-section-row-{row_number}"
     cell = prefix + "-col-2"
     path = f"/{code}-racing/australia-nz/{venue}"
     icon = f'<i data-automation-id="{cell}-event-fixed-odds-icon"></i>' if fixed else ""
@@ -65,6 +65,26 @@ class SportsbetTempScheduleTests(unittest.TestCase):
     def test_missing_status(self):
         with self.assertRaisesRegex(ValueError, "Missing race status"):
             discover_races(meeting("horse", "a", 101).replace("-event-label", "-unrecognised"))
+
+    def test_same_venue_and_race_number_in_two_rows(self):
+        # Separate event IDs cannot be merged merely because the venue path matches.
+        first = meeting("horse", "fiction-a", 101)
+        second = meeting("horse", "fiction-a", 201, row_number=2)
+        html = first.replace("</tbody></table></div>", "")
+        html += second.split("<tbody>", 1)[1]
+        races = discover_races(html)
+        self.assertEqual([race.source_race_key for race in races], ["101", "201"])
+        self.assertNotEqual(races[0].schedule_row, races[1].schedule_row)
+        self.assertEqual(races[0].meeting_path, races[1].meeting_path)
+
+    def test_conflicting_number_inside_same_row_is_rejected(self):
+        first = meeting("horse", "fiction-a", 101)
+        second = meeting("horse", "fiction-a", 201)
+        # Insert a second same-number race cell in the first row.
+        extra = second.split('<td data-automation-id="horse-racing-section-row-1-col-2-event-cell">')[1].split('</td>', 1)[0]
+        extra = '<td data-automation-id="horse-racing-section-row-1-col-3-event-cell">' + extra.replace("-col-2-", "-col-3-") + '</td>'
+        with self.assertRaisesRegex(ValueError, "inside one schedule row"):
+            discover_races(first.replace("</tr>", extra + "</tr>"))
 
     def test_empty_page(self):
         with self.assertRaisesRegex(ValueError, "No rendered schedule"):

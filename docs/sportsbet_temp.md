@@ -113,6 +113,10 @@ clock/countdown and unknown labels are distinguished as observations.
 None of these are confirmation of race start, official results, or
 available prices. Clock and countdown text are not converted into UTC
 timestamps, and the date and completeness of a saved capture are not
-assumed. Conflicting identities are rejected instead of silently merged.
+assumed. A venue URL plus race number is not unique across schedule rows.
+Distinct source race IDs are retained, grouped by capture-local row IDs.
+The CLI flags venue paths repeated across rows for conservative future
+mapping; a row ID is not a lasting provider meeting ID. Identity conflicts
+within a row or across identical source race IDs are rejected.
 This module makes no network requests and writes no live data or alerts.
 Fixtures in the tests use fictional race data.

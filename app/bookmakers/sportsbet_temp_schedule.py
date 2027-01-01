@@ -31,6 +31,7 @@ class RaceReference:
     meeting_name: str
     region: str
     meeting_path: str
+    schedule_row: str  # Capture-local grouping only, not a source meeting ID.
     race_number: int
     source_race_key: str
     race_url: str
@@ -114,7 +115,7 @@ def read_meeting_row(row, prefix, racing_code):
         displayed_text = text_of(cell)
         fixed = single_element(cell, cell_id + "-event-fixed-odds-icon") is not None
         references.append(RaceReference(
-            racing_code, name, region, meeting_path, race_number,
+            racing_code, name, region, meeting_path, row_id, race_number,
             match.group(2), "https://" + HOST + path, title, displayed_text,
             status_hint(label, displayed_text), fixed,
         ))
@@ -129,7 +130,7 @@ def discover_races(html):
     document.feed(html)
     document.close()
     by_id = {}
-    by_race = {}
+    by_row_race = {}
     for path_code, racing_code in RACING_CODES.items():
         prefix = path_code + "-racing"
         section = single_element(document.root, prefix + "-section-content")
@@ -142,13 +143,13 @@ def discover_races(html):
             if row.tag != "tr":
                 continue
             for race in read_meeting_row(row, prefix, racing_code):
-                identity = (race.meeting_path, race.race_number)
+                identity = (race.schedule_row, race.race_number)
                 if race.source_race_key in by_id and by_id[race.source_race_key] != race:
                     raise ValueError("Conflicting source race identity")
-                if identity in by_race and by_race[identity] != race.source_race_key:
-                    raise ValueError("Conflicting race numbers in meeting")
+                if identity in by_row_race and by_row_race[identity] != race.source_race_key:
+                    raise ValueError("Conflicting race numbers inside one schedule row")
                 by_id[race.source_race_key] = race
-                by_race[identity] = race.source_race_key
+                by_row_race[identity] = race.source_race_key
 
     if not by_id:
         raise ValueError("No rendered schedule races found")
@@ -169,16 +170,24 @@ def main():
     print(f"Source: {SOURCE_NAME}")
     for code in RACING_CODES.values():
         matches = [race for race in races if race.racing_code == code]
-        meetings = {race.meeting_path for race in matches}
-        print(f"{code}: {len(meetings)} meeting links, {len(matches)} race links")
+        meetings = {race.schedule_row for race in matches}
+        print(f"{code}: {len(meetings)} schedule rows, {len(matches)} race links")
     print(f"Total race links: {len(races)} (schedule completeness unverified)")
+    # A venue can appear in multiple rows. Do not invent a durable meeting ID.
+    venue_rows = {}
+    for race in races:
+        venue_rows.setdefault(race.meeting_path, set()).add(race.schedule_row)
+    ambiguous_paths = {path: rows for path, rows in venue_rows.items() if len(rows) > 1}
+    print(f"Venue paths with multiple schedule rows: {len(ambiguous_paths)}")
+    for path, rows in sorted(ambiguous_paths.items()):
+        print(f"  {path}: {len(rows)} separate rows; meeting mapping unverified")
     for status, count in sorted(Counter(race.status_hint for race in races).items()):
         print(f"  {status}: {count}")
     print(f"Fixed odds icon displayed: {sum(race.fixed_odds_indicator for race in races)}")
     if args.list:
         for race in races:
             print(f"{race.racing_code} | {race.meeting_name} | R{race.race_number} | "
-                  f"{race.displayed_text or 'Unknown'} | {race.race_url}")
+                  f"{race.displayed_text or 'Unknown'} | {race.schedule_row} | {race.race_url}")
     print("Offline diagnostics only. No network requests, database writes or Discord alerts.")
     return 0
 
