@@ -92,3 +92,27 @@ original HTML, personal information, and credentials are not stored.
 These test imports cannot enter production views or trigger alerts.
 They are not a replacement for authorised live data collection. No
 HTTP fetch is fabricated in the source-fetch history.
+
+
+## Offline schedule discovery (all three racing codes)
+
+A signed-out desktop rendered copy of the schedule may be saved locally
+as `data/sportsbet_schedule.html` (copy the top-level HTML element from
+DevTools Elements rather than the initial page source).
+
+```powershell
+python -m app.bookmakers.sportsbet_temp_schedule --html data/sportsbet_schedule.html
+```
+
+Add `--list` to print the discovered race links alongside the summary.
+The parser reads the racing schedule tables only, not the Next to Jump
+carousel. It verifies the meeting path, racing code, race number and
+source race key, retaining the meeting name, displayed country/region,
+race title, status text and fixed odds icon. Closed, abandoned, result,
+clock/countdown and unknown labels are distinguished as observations.
+None of these are confirmation of race start, official results, or
+available prices. Clock and countdown text are not converted into UTC
+timestamps, and the date and completeness of a saved capture are not
+assumed. Conflicting identities are rejected instead of silently merged.
+This module makes no network requests and writes no live data or alerts.
+Fixtures in the tests use fictional race data.
