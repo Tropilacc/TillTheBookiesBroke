@@ -130,7 +130,34 @@ Apply migration `003_market_prices.sql` using the same administrator
 command. The optional `tests/database_market_prices.sql` test demonstrates
 5 → 6 → 4 → 4 history and rolls back the sample data.
 
+## Migration 004
+
+- `result_snapshots`: versioned source result reports with observed and
+  published timestamps, reported official status and coverage. Source
+  claims are not independently verified. Reference URLs must exclude
+  tokens, credentials, account IDs and other private query parameters.
+- `runner_results`: finishing positions, ties, DNS, DNF, scratchings,
+  disqualifications, times, margins and starting prices when published.
+- `result_dividends`, `dividend_members`: source-reported market dividends,
+  pools, alternative winning combinations and stake/currency basis. These
+  are not actual bet settlements and do not require a source price market.
+- `result_verifications`: append-only independent review events, for a mapped
+  canonical race. Only an administrator can record a decision at this stage.
+  A source reporting its own result as official does not trigger verification.
+- `current_verified_results`: latest confirmed decision, excluding disputes
+  and revoked decisions. Production views exclude test records.
+
+Insert a result header, positions and dividends in one transaction. Reuse
+its capture UUID if replaying a queued write; skip snapshots already
+committed rather than re-inserting children. Reviewed snapshots are frozen;
+corrections require a fresh report. The verification service will be
+implemented separately, after trustworthy official sources are validated.
+
+Apply `004_race_results.sql` using the same administrator command. The
+optional `tests/database_race_results.sql` checks result corrections, ties,
+verification revocation and permissions, then rolls back all samples.
+
 ## Next migrations
 
-Results and raw-source provenance; alert/audit events and durable recovery queues. Keep legacy history
+Source-fetch provenance, alert/audit events and durable recovery queues. Keep legacy history
 separate from these tables. The project does not yet collect racing data.
