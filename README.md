@@ -10,14 +10,21 @@ A racing market tracking project. **Development setup only**: no live racing col
 4. Use the pinned dashboard in your private control channel. If it has not been created, use `/panel` once.
 5. Use **Stop Discord** to shut down. Minimise the launcher to keep it running; closing requests a stop.
 
-The launcher controls only the Discord controller. The race worker, database and crash-recovery supervisor will be implemented separately.
+The launcher controls only the Discord controller. The race worker and crash-recovery supervisor will be implemented separately. The PostgreSQL connection can be checked independently.
 
 ## Project layout
 
 - `app/discord_bot/` - authentication, Discord commands and dashboard.
+- `app/database/` - PostgreSQL connection and health check.
 - `app/gui/` - Windows launcher and controller process management.
 - `tests/` - tests that do not need Discord credentials.
 - `assets/` - branding.
+
+## Check the PostgreSQL connection
+
+Install PostgreSQL locally and create a dedicated, non-superuser application account and database. Fill in the `DB_` settings in the private `.env` file. Do not use the PostgreSQL administrator account for the tracker.
+
+From the project directory, with the virtual environment active, run `python -m app.database.check`. It verifies the account, database and a read-only query; it does not create tables or change data. No password is printed.
 
 ## Development and logging
 
