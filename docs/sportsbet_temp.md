@@ -69,3 +69,26 @@ Copy the rendered page via the browser Elements panel while signed out;
 do not upload full pages to GitHub. No source history is fabricated from
 a single capture. The collector must separately timestamp each actual
 observation, retaining all observed changes.
+
+## Private TEST_REAL import
+
+Migration 007 adds independent append-only staging tables
+`tracker.rendered_racecard_imports` and `tracker.rendered_racecard_entries`.
+No fabricated meeting ID is needed: the selected public race tab must
+match the supplied greyhound race URL, and the visible race-number header
+must agree. Venue, race name/number, distance and track condition are
+retained. The displayed clock is stored as text, not a scheduled start.
+Ingest time is recorded; capture time is unknown. Each reported price slot
+is stored independently, and scratched/vacant rows retain no prices.
+
+```powershell
+python -m app.bookmakers.sportsbet_temp_import --html data/sportsbet_rendered.html --race-url 'https://www.sportsbet.com.au/greyhound-racing/example-region/example-venue/race-1-123'
+```
+
+Run with the real URL of the manually captured page. Identical file bytes
+from a repeated import are deduplicated atomically by a SHA-256 digest.
+Only the selected metadata, runner fields and prices are stored; the
+original HTML, personal information, and credentials are not stored.
+These test imports cannot enter production views or trigger alerts.
+They are not a replacement for authorised live data collection. No
+HTTP fetch is fabricated in the source-fetch history.

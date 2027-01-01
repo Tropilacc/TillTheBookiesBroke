@@ -21,3 +21,7 @@ backups/
 
 # Editor settings
 .vscode/
+
+# Local bookmaker captures - never commit raw page content
+sportsbet_sample.html
+sportsbet_rendered.html
